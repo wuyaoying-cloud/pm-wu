@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Tracker</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f5f9; min-height: 100vh; }
+#app { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+.header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; flex-wrap: wrap; gap: 12px; }
+.header h1 { font-size: 22px; font-weight: 800; color: #111; letter-spacing: -.5px; }
+.header-sub { font-size: 12px; color: #999; margin-top: 3px; }
+.header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; background: #fff; border-radius: 10px; padding: 4px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.tab { flex: 1; padding: 9px 6px; border: none; border-radius: 7px; background: transparent; color: #666; font-weight: 500; cursor: pointer; font-size: 13px; transition: all .15s; font-family: inherit; }
+.tab.active { background: #4f86c6; color: #fff; font-weight: 700; }
+.btn { padding: 8px 18px; border-radius: 8px; border: none; color: #fff; cursor: pointer; font-size: 13px; font-weight: 600; font-family: inherit; }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-blue { background: #4f86c6; } .btn-green { background: #6abf69; }
+.btn-red { background: #e07b54; } .btn-gray { background: #aaa; }
+.btn-outline { background: transparent; border: 1.5px solid #ccc; color: #555; font-family: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px,1fr)); gap: 16px; }
+.card { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.07); display: flex; flex-direction: column; gap: 10px; }
+.progress-bar { background: #eee; border-radius: 99px; height: 7px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 99px; transition: width .3s; }
+.badge { font-size: 11px; border-radius: 99px; padding: 3px 8px; font-weight: 600; }
+.task-row { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 9px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); border-left: 3px solid #ccc; }
+.task-title { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-meta { font-size: 11px; color: #999; margin-top: 2px; display: flex; gap: 10px; flex-wrap: wrap; }
+.task-list { display: flex; flex-direction: column; gap: 6px; }
+.sec-hdr { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sec-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.sec-lbl { font-weight: 700; font-size: 13px; color: #333; }
+.sec-ct { font-size: 11px; border-radius: 99px; padding: 1px 7px; font-weight: 700; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.modal { background: #fff; border-radius: 14px; padding: 24px; width: min(480px,94vw); max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.15); }
+.modal h3 { font-size: 17px; font-weight: 700; margin-bottom: 18px; }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 11px; font-weight: 700; color: #555; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .5px; }
+.field input, .field select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #ddd; font-size: 14px; background: #fafafa; font-family: inherit; outline: none; }
+.field input[type=range] { padding: 0; background: none; border: none; cursor: pointer; }
+.mfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+.mfoot-r { display: flex; gap: 8px; }
+.empty { text-align: center; padding: 50px 20px; color: #ccc; font-size: 14px; }
+.empty-icon { font-size: 40px; margin-bottom: 12px; }
+.filter-bar { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+.filter-bar select { padding: 8px 10px; border-radius: 8px; border: 1px solid #ddd; font-size: 13px; background: #fafafa; flex: 1; max-width: 260px; font-family: inherit; }
+.show-done-lbl { font-size: 13px; color: #666; display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+.ov-sec { margin-bottom: 24px; }
+.sec-blk { margin-bottom: 20px; }
+
+/* ── Sync styles ── */
+.sync-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 99px; font-size: 11px; font-weight: 700; cursor: pointer; border: none; font-family: inherit; transition: opacity .15s; white-space: nowrap; }
+.sync-badge:hover { opacity: .8; }
+.s-unconfigured { background: #f0f0f0; color: #999; }
+.s-connecting, .s-syncing { background: #fff8e1; color: #c8860a; }
+.s-synced { background: #e8f5e9; color: #388e3c; }
+.s-error { background: #fdecea; color: #c0392b; }
+.s-offline { background: #fff3e0; color: #e65100; }
+
+.info-box { background: #eef3ff; border: 1px solid #c5d5ff; border-radius: 8px; padding: 12px 14px; font-size: 13px; color: #3a5bcc; margin-bottom: 16px; line-height: 1.55; }
+.step-list { list-style: none; padding: 0; counter-reset: steps; }
+.step-list li { counter-increment: steps; display: flex; gap: 10px; margin-bottom: 10px; font-size: 13px; color: #444; line-height: 1.5; }
+.step-list li::before { content: counter(steps); min-width: 22px; height: 22px; background: #4f86c6; color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+.step-list a { color: #4f86c6; }
+.divider { border: none; border-top: 1px solid #eee; margin: 18px 0; }
+.test-result { font-size: 12px; font-weight: 600; margin-top: 8px; padding: 7px 11px; border-radius: 6px; }
+.test-ok { background: #e8f5e9; color: #388e3c; }
+.test-fail { background: #fdecea; color: #c0392b; }
+code { background: #f0f0f0; padding: 1px 5px; border-radius: 4px; font-size: 12px; font-family: monospace; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { display: inline-block; width: 10px; height: 10px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .6s linear infinite; margin-left: 2px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+const PALETTE = ["#4f86c6","#e07b54","#6abf69","#9b77c7","#e5b84f","#5bbcb8","#c76b7a","#c4826a"];
+const PROJ_KEY = "tracker-projects-v1";
+const TASK_KEY = "tracker-tasks-v1";
+const SYNC_CFG_KEY = "tracker-sync-cfg";
+
+let S = { projects:[], tasks:[], tab:'dashboard', modal:null, editProj:null, quickTaskProj:null, filterProj:'all', showDone:false };
+let syncCfg = { url:'', key:'' };
+let syncStatus = 'unconfigured';
+let lastRemoteTs = 0;
+let pollTimer = null;
+let pushDebounce = null;
+
+// ── Local storage ──
+function loadLocal() {
+  try { S.projects = JSON.parse(localStorage.getItem(PROJ_KEY)) || []; } catch { S.projects = []; }
+  try { S.tasks    = JSON.parse(localStorage.getItem(TASK_KEY)) || []; } catch { S.tasks = []; }
+}
+function saveLocalOnly() {
+  localStorage.setItem(PROJ_KEY, JSON.stringify(S.projects));
+  localStorage.setItem(TASK_KEY, JSON.stringify(S.tasks));
+}
+function loadSyncCfg() {
+  try { const c = JSON.parse(localStorage.getItem(SYNC_CFG_KEY)); if(c) syncCfg = c; } catch {}
+}
+function saveSyncCfg() { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); }
+
+// ── Firebase ──
+function dbUrl() {
+  return `${syncCfg.url.replace(/\/$/,'')}/tracker/${encodeURIComponent(syncCfg.key.trim())}.json`;
+}
+
+async function pushSync() {
+  if (!syncCfg.url || !syncCfg.key) return;
+  setSyncBadge('syncing');
+  try {
+    const payload = { projects: S.projects, tasks: S.tasks, ts: Date.now() };
+    const r = await fetch(dbUrl(), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    if (r.ok) { lastRemoteTs = payload.ts; setSyncBadge('synced'); }
+    else setSyncBadge('error');
+  } catch { setSyncBadge('offline'); }
+}
+
+async function pullSync(forceApply=false) {
+  if (!syncCfg.url || !syncCfg.key) return;
+  try {
+    const r = await fetch(dbUrl());
+    if (!r.ok) { setSyncBadge('error'); return; }
+    const data = await r.json();
+    if (!data) { setSyncBadge('synced'); return; }
+    if (forceApply || (data.ts && data.ts > lastRemoteTs)) {
+      S.projects = data.projects || [];
+      S.tasks    = data.tasks    || [];
+      lastRemoteTs = data.ts || 0;
+      saveLocalOnly();
+      setSyncBadge('synced');
+      render();
+    } else {
+      setSyncBadge('synced');
+    }
+  } catch { setSyncBadge('offline'); }
+}
+
+function setSyncBadge(status) {
+  syncStatus = status;
+  const b = document.getElementById('sync-badge');
+  if (!b) return;
+  b.className = `sync-badge s-${status}`;
+  b.innerHTML = badgeHTML(status);
+}
+
+function badgeHTML(status) {
+  const lbl = { unconfigured:'⚙ Sync Off', connecting:'⟳ Connecting…', syncing:'⟳ Syncing', synced:'✓ Synced', error:'✗ Sync Error', offline:'⚠ Offline' };
+  const spin = (status==='connecting'||status==='syncing') ? '<span class="spinner"></span>' : '';
+  return `${lbl[status]||status}${spin}`;
+}
+
+function schedulePush() {
+  clearTimeout(pushDebounce);
+  pushDebounce = setTimeout(pushSync, 600);
+}
+
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(()=>pullSync(false), 20000);
+}
+
+// Combined save helpers
+function saveP() { localStorage.setItem(PROJ_KEY, JSON.stringify(S.projects)); schedulePush(); }
+function saveT() { localStorage.setItem(TASK_KEY, JSON.stringify(S.tasks));    schedulePush(); }
+
+// ── Utilities ──
+function weekRange() {
+  const now=new Date(), day=now.getDay();
+  const mon=new Date(now); mon.setDate(now.getDate()-(day===0?6:day-1)); mon.setHours(0,0,0,0);
+  const sun=new Date(mon); sun.setDate(mon.getDate()+6); sun.setHours(23,59,59,999);
+  return {mon,sun};
+}
+function daysUntil(ds) {
+  const d=new Date(ds+"T00:00:00"),n=new Date(); n.setHours(0,0,0,0);
+  return Math.round((d-n)/86400000);
+}
+function fmt(ds) {
+  return ds ? new Date(ds+"T00:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}) : "";
+}
+function dlColor(days) { return days<0?"#e07b54":days<=14?"#e5a63e":"#6abf69"; }
+function today() { return new Date().toISOString().split("T")[0]; }
+
+// ── DOM helper ──
+function el(tag, attrs, ...ch) {
+  const e=document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs||{})) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2).toLowerCase(),v);
+    else if (k==='style'&&typeof v==='object') Object.assign(e.style,v);
+    else if (k==='className') e.className=v;
+    else e[k]=v;
+  }
+  ch.forEach(c=>{ if(c!=null) e.appendChild(typeof c==='string'?document.createTextNode(c):c); });
+  return e;
+}
+
+// ── State actions ──
+function setState(patch,rerender=true) { Object.assign(S,patch); if(rerender) render(); }
+function addProject(d) {
+  S.projects.push({...d,id:Date.now(),color:PALETTE[S.projects.length%PALETTE.length],progress:0});
+  saveP(); setState({modal:null});
+}
+function updateProject(d) { S.projects=S.projects.map(p=>p.id===d.id?d:p); saveP(); setState({modal:null,editProj:null}); }
+function deleteProject(id) {
+  if(!confirm("Delete this project and all its tasks?")) return;
+  S.projects=S.projects.filter(p=>p.id!==id);
+  S.tasks=S.tasks.filter(t=>t.projectId!==id);
+  saveLocalOnly(); pushSync(); setState({modal:null,editProj:null});
+}
+function addTask(d) { S.tasks.push({...d,id:Date.now(),completed:false}); saveT(); setState({modal:null,quickTaskProj:null}); }
+function toggleTask(id) { S.tasks=S.tasks.map(t=>t.id===id?{...t,completed:!t.completed}:t); saveT(); render(); }
+function deleteTask(id) { if(!confirm("Delete this task?")) return; S.tasks=S.tasks.filter(t=>t.id!==id); saveT(); render(); }
+function updateProgress(id,val) { S.projects=S.projects.map(p=>p.id===id?{...p,progress:val}:p); saveP(); }
+
+// ── Shared components ──
+function SecHdr(label,color,count) {
+  const w=el('div',{className:'sec-hdr'});
+  w.appendChild(el('div',{className:'sec-dot',style:{background:color}}));
+  w.appendChild(el('div',{className:'sec-lbl'},label));
+  if(count!=null) w.appendChild(el('div',{className:'sec-ct',style:{background:color+'22',color}},String(count)));
+  return w;
+}
+
+function TaskRow(task,project,showProj) {
+  const days=daysUntil(task.dueDate),ov=!task.completed&&days<0,color=project?.color||'#ccc';
+  const row=el('div',{className:'task-row',style:{borderLeftColor:color,opacity:task.completed?'0.65':'1'}});
+  const cb=el('input',{type:'checkbox',checked:task.completed,style:{width:'16px',height:'16px',cursor:'pointer',accentColor:color,flexShrink:'0'}});
+  cb.addEventListener('change',()=>toggleTask(task.id));
+  row.appendChild(cb);
+  const info=el('div',{style:{flex:'1',minWidth:'0'}});
+  info.appendChild(el('div',{className:'task-title',style:{color:ov?'#e07b54':'#1a1a1a',textDecoration:task.completed?'line-through':'none'}},task.title));
+  const meta=el('div',{className:'task-meta'});
+  if(showProj&&project) meta.appendChild(el('span',{style:{color:project.color,fontWeight:'700'}},project.name));
+  meta.appendChild(el('span',{style:{color:ov?'#e07b54':days===0?'#e5a63e':'#999'}},
+    days<0?`⚠ Overdue ${Math.abs(days)}d`:days===0?'⏰ Due today':`Due ${fmt(task.dueDate)}`));
+  info.appendChild(meta); row.appendChild(info);
+  const del=el('button',{style:{border:'none',background:'none',cursor:'pointer',color:'#ddd',fontSize:'15px',padding:'0 2px',flexShrink:'0'},title:'Delete'},'✕');
+  del.addEventListener('click',()=>deleteTask(task.id));
+  row.appendChild(del); return row;
+}
+
+// ── Tab: Dashboard ──
+function tabDashboard(con,{mon,sun}) {
+  if(!S.projects.length) {
+    const e=el('div',{className:'empty'});
+    e.appendChild(el('div',{className:'empty-icon'},'📋'));
+    e.appendChild(el('div',{style:{fontSize:'15px',fontWeight:'600'}},'No projects yet'));
+    e.appendChild(el('div',{style:{fontSize:'13px',marginTop:'4px'}},'Click "+ Project" to get started'));
+    con.appendChild(e); return;
+  }
+  const grid=el('div',{className:'grid'});
+  [...S.projects].sort((a,b)=>new Date(a.deadline)-new Date(b.deadline)).forEach(p=>{
+    const days=daysUntil(p.deadline);
+    const pt=S.tasks.filter(t=>t.projectId===p.id);
+    const done=pt.filter(t=>t.completed).length;
+    const wk=pt.filter(t=>{const d=new Date(t.dueDate+"T00:00:00");return d>=mon&&d<=sun&&!t.completed;}).length;
+    const ov=pt.filter(t=>daysUntil(t.dueDate)<0&&!t.completed).length;
+    const card=el('div',{className:'card',style:{borderTop:`4px solid ${p.color}`}});
+    const tr=el('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}});
+    tr.appendChild(el('div',{style:{fontWeight:'700',fontSize:'15px',color:'#111',flex:'1',lineHeight:'1.3'}},p.name));
+    const eb=el('button',{style:{border:'none',background:'none',cursor:'pointer',fontSize:'14px',color:'#bbb',padding:'0 0 0 8px',flexShrink:'0'}},'✏️');
+    eb.addEventListener('click',()=>setState({modal:'editProject',editProj:p}));
+    tr.appendChild(eb); card.appendChild(tr);
+    if(p.description) card.appendChild(el('div',{style:{fontSize:'12px',color:'#888',lineHeight:'1.4'}},p.description));
+    card.appendChild(el('div',{style:{fontSize:'12px',fontWeight:'700',color:dlColor(days)}},
+      days<0?`⚠ Deadline passed ${Math.abs(days)}d ago`:days===0?'⏰ Due today!':`📅 ${fmt(p.deadline)} · ${days}d left`));
+    // Progress
+    const ps=el('div');
+    const ph=el('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'11px',color:'#888',marginBottom:'5px'}});
+    ph.appendChild(el('span',{style:{fontWeight:'600'}},'Progress'));
+    const pct=el('span',{style:{fontWeight:'700',color:p.color}},`${p.progress||0}%`);
+    ph.appendChild(pct); ps.appendChild(ph);
+    const bar=el('div',{className:'progress-bar'});
+    const fill=el('div',{className:'progress-fill',style:{width:`${p.progress||0}%`,background:p.color}});
+    bar.appendChild(fill); ps.appendChild(bar);
+    const slider=el('input',{type:'range',min:'0',max:'100',value:String(p.progress||0),
+      style:{width:'100%',marginTop:'5px',accentColor:p.color,cursor:'pointer'}});
+    slider.addEventListener('input',e=>{const v=Number(e.target.value);pct.textContent=`${v}%`;fill.style.width=`${v}%`;updateProgress(p.id,v);});
+    ps.appendChild(slider); card.appendChild(ps);
+    const badges=el('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}});
+    badges.appendChild(el('span',{className:'badge',style:{background:'#f0f0f0',color:'#888'}},`${done}/${pt.length} tasks done`));
+    if(wk>0) badges.appendChild(el('span',{className:'badge',style:{background:'#edf3fb',color:'#4f86c6'}},`📌 ${wk} this week`));
+    if(ov>0) badges.appendChild(el('span',{className:'badge',style:{background:'#fdf0ec',color:'#e07b54'}},`⚠ ${ov} overdue`));
+    card.appendChild(badges);
+    const atb=el('button',{className:'btn btn-sm',style:{background:p.color,alignSelf:'flex-start',marginTop:'2px'}},'+ Add Task');
+    atb.addEventListener('click',()=>setState({modal:'addTask',quickTaskProj:p.id}));
+    card.appendChild(atb); grid.appendChild(card);
+  });
+  con.appendChild(grid);
+}
+
+// ── Tab: This Week ──
+function tabThisWeek(con,{mon,sun}) {
+  const pm=Object.fromEntries(S.projects.map(p=>[p.id,p]));
+  const wt=S.tasks.filter(t=>{const d=new Date(t.dueDate+"T00:00:00");return d>=mon&&d<=sun&&!t.completed;});
+  const ov=S.tasks.filter(t=>daysUntil(t.dueDate)<0&&!t.completed);
+  if(!wt.length&&!ov.length){con.appendChild(el('div',{className:'empty'},'Nothing due this week. Enjoy the breathing room! 🎉'));return;}
+  if(ov.length){
+    const sec=el('div',{className:'ov-sec'});
+    sec.appendChild(SecHdr('⚠ Overdue','#e07b54',ov.length));
+    const lst=el('div',{className:'task-list'});
+    ov.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).forEach(t=>lst.appendChild(TaskRow(t,pm[t.projectId],true)));
+    sec.appendChild(lst); con.appendChild(sec);
+  }
+  S.projects.forEach(p=>{
+    const pw=wt.filter(t=>t.projectId===p.id);
+    if(!pw.length) return;
+    const sec=el('div',{className:'sec-blk'});
+    sec.appendChild(SecHdr(p.name,p.color,pw.length));
+    const lst=el('div',{className:'task-list'});
+    pw.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).forEach(t=>lst.appendChild(TaskRow(t,p,false)));
+    sec.appendChild(lst); con.appendChild(sec);
+  });
+  const unc=wt.filter(t=>!pm[t.projectId]);
+  if(unc.length){
+    const sec=el('div',{className:'sec-blk'});
+    sec.appendChild(SecHdr('Uncategorized','#aaa'));
+    const lst=el('div',{className:'task-list'});
+    unc.forEach(t=>lst.appendChild(TaskRow(t,null,false)));
+    sec.appendChild(lst); con.appendChild(sec);
+  }
+}
+
+// ── Tab: All Tasks ──
+function tabAllTasks(con) {
+  const pm=Object.fromEntries(S.projects.map(p=>[p.id,p]));
+  const bar=el('div',{className:'filter-bar'});
+  const sel=el('select',{});
+  sel.appendChild(el('option',{value:'all'},'All Projects'));
+  S.projects.forEach(p=>sel.appendChild(el('option',{value:String(p.id)},p.name)));
+  sel.value=S.filterProj;
+  sel.addEventListener('change',e=>{S.filterProj=e.target.value;render();});
+  bar.appendChild(sel);
+  const lbl=el('label',{className:'show-done-lbl'});
+  const sdcb=el('input',{type:'checkbox',checked:S.showDone,style:{accentColor:'#4f86c6'}});
+  sdcb.addEventListener('change',e=>{S.showDone=e.target.checked;render();});
+  lbl.appendChild(sdcb); lbl.appendChild(document.createTextNode(' Show completed'));
+  bar.appendChild(lbl); con.appendChild(bar);
+  const filtered=S.tasks
+    .filter(t=>S.filterProj==='all'||t.projectId===Number(S.filterProj))
+    .filter(t=>S.showDone||!t.completed)
+    .sort((a,b)=>{if(a.completed!==b.completed)return a.completed?1:-1;return a.dueDate.localeCompare(b.dueDate);});
+  if(!filtered.length){con.appendChild(el('div',{className:'empty'},'No tasks found.'));return;}
+  const lst=el('div',{className:'task-list'});
+  filtered.forEach(t=>lst.appendChild(TaskRow(t,pm[t.projectId],true)));
+  con.appendChild(lst);
+}
+
+// ── Modal: Project ──
+function modalProject() {
+  const isEdit=S.modal==='editProject',proj=isEdit?S.editProj:null;
+  const ov=el('div',{className:'overlay'});
+  ov.addEventListener('click',e=>{if(e.target===ov)setState({modal:null,editProj:null});});
+  const m=el('div',{className:'modal'});
+  m.appendChild(el('h3',{},isEdit?'Edit Project':'New Project'));
+  const nf=el('div',{className:'field'}); nf.appendChild(el('label',{},'Project Name *'));
+  const ni=el('input',{type:'text',value:proj?.name||'',placeholder:'e.g. NIH R01 Submission'}); nf.appendChild(ni); m.appendChild(nf);
+  const df=el('div',{className:'field'}); df.appendChild(el('label',{},'Short Description'));
+  const di=el('input',{type:'text',value:proj?.description||'',placeholder:'One-line summary (optional)'}); df.appendChild(di); m.appendChild(df);
+  const dlf=el('div',{className:'field'}); dlf.appendChild(el('label',{},'Deadline *'));
+  const dli=el('input',{type:'date',value:proj?.deadline||''}); dlf.appendChild(dli); m.appendChild(dlf);
+  let pri=null;
+  if(isEdit&&proj){
+    const pf=el('div',{className:'field'});
+    const pl=el('label',{},`Overall Progress — ${proj.progress||0}%`); pf.appendChild(pl);
+    pri=el('input',{type:'range',min:'0',max:'100',value:String(proj.progress||0),style:{accentColor:proj.color||'#4f86c6'}});
+    pri.addEventListener('input',e=>{pl.textContent=`Overall Progress — ${e.target.value}%`;});
+    pf.appendChild(pri); m.appendChild(pf);
+  }
+  const ft=el('div',{className:'mfoot'});
+  if(isEdit){const db=el('button',{className:'btn btn-red'},'Delete Project');db.addEventListener('click',()=>deleteProject(proj.id));ft.appendChild(db);}
+  else ft.appendChild(el('span'));
+  const r=el('div',{className:'mfoot-r'});
+  const cb=el('button',{className:'btn btn-gray'},'Cancel');cb.addEventListener('click',()=>setState({modal:null,editProj:null}));
+  const sb=el('button',{className:'btn btn-blue'},isEdit?'Update':'Add Project');
+  sb.addEventListener('click',()=>{
+    const name=ni.value.trim(),deadline=dli.value;
+    if(!name||!deadline){alert('Please fill in the project name and deadline.');return;}
+    const d={name,description:di.value.trim(),deadline,progress:pri?Number(pri.value):0};
+    isEdit?updateProject({...proj,...d}):addProject(d);
+  });
+  r.appendChild(cb); r.appendChild(sb); ft.appendChild(r); m.appendChild(ft);
+  ov.appendChild(m); return ov;
+}
+
+// ── Modal: Task ──
+function modalTask() {
+  const ov=el('div',{className:'overlay'});
+  ov.addEventListener('click',e=>{if(e.target===ov)setState({modal:null,quickTaskProj:null});});
+  const m=el('div',{className:'modal'});
+  m.appendChild(el('h3',{},'New Task'));
+  const tf=el('div',{className:'field'}); tf.appendChild(el('label',{},'Task Description *'));
+  const ti=el('input',{type:'text',placeholder:'What needs to be done?'}); tf.appendChild(ti); m.appendChild(tf);
+  const pf=el('div',{className:'field'}); pf.appendChild(el('label',{},'Project'));
+  const ps=el('select',{});
+  S.projects.forEach(p=>ps.appendChild(el('option',{value:String(p.id)},p.name)));
+  if(S.quickTaskProj) ps.value=String(S.quickTaskProj);
+  pf.appendChild(ps); m.appendChild(pf);
+  const duf=el('div',{className:'field'}); duf.appendChild(el('label',{},'Due Date *'));
+  const dui=el('input',{type:'date',value:today()}); duf.appendChild(dui); m.appendChild(duf);
+  const ft=el('div',{className:'mfoot'}); ft.appendChild(el('span'));
+  const r=el('div',{className:'mfoot-r'});
+  const cb=el('button',{className:'btn btn-gray'},'Cancel');cb.addEventListener('click',()=>setState({modal:null,quickTaskProj:null}));
+  const sb=el('button',{className:'btn btn-blue'},'Add Task');
+  sb.addEventListener('click',()=>{
+    const title=ti.value.trim(),dueDate=dui.value;
+    if(!title||!dueDate){alert('Please fill in the task and due date.');return;}
+    addTask({title,projectId:Number(ps.value),dueDate});
+  });
+  r.appendChild(cb); r.appendChild(sb); ft.appendChild(r); m.appendChild(ft);
+  ov.appendChild(m); setTimeout(()=>ti.focus(),50); return ov;
+}
+
+// ── Modal: Sync Setup ──
+function modalSync() {
+  const ov=el('div',{className:'overlay'});
+  ov.addEventListener('click',e=>{if(e.target===ov)setState({modal:null});});
+  const m=el('div',{className:'modal'});
+  m.appendChild(el('h3',{},'☁ Sync Setup'));
+
+  const ib=el('div',{className:'info-box'});
+  ib.appendChild(document.createTextNode('Sync uses a free Google Firebase database. Set it up once in about 2 minutes — the same file then stays in sync across all your devices automatically.'));
+  m.appendChild(ib);
+
+  const steps=el('ol',{className:'step-list'});
+  const stepItems=[
+    [['Go to '],['a','https://console.firebase.google.com','Firebase Console'],['', ' and sign in with any Google account.']],
+    [['Click '],['strong','Add project'],[' → give it any name → click Continue → disable Analytics if prompted → Create Project.']],
+    [['In the left panel: '],['strong','Build → Realtime Database → Create database'],[' → choose any region → '],['strong','Start in test mode'],['→ Enable.']],
+    [['Copy the Database URL shown at the top (looks like '],['code','https://your-project-default-rtdb.firebaseio.com'],[').']],
+    [['Paste it below. Pick any private Sync Key (like your name or initials). Use the '],['strong','exact same values'],['on every device to share data.']],
+  ];
+  stepItems.forEach(parts=>{
+    const li=el('li',{}); const span=el('span',{});
+    parts.forEach(([text,extra,after])=>{
+      span.appendChild(document.createTextNode(text));
+      if(extra){
+        let node;
+        if(text.includes('Go to')||text.includes('Firebase')) { node=el('a',{href:extra,target:'_blank'},after||extra); }
+        else if(text.includes('strong')||text==='') { node=el('strong',{},extra); }
+        else if(text.includes('code')) { node=el('code',{},extra); }
+        else { node=el('strong',{},extra); }
+        span.appendChild(node);
+        if(after) span.appendChild(document.createTextNode(after));
+      }
+    });
+    li.appendChild(span); steps.appendChild(li);
+  });
+  m.appendChild(steps);
+  m.appendChild(el('hr',{className:'divider'}));
+
+  const uf=el('div',{className:'field'}); uf.appendChild(el('label',{},'Firebase Database URL'));
+  const ui=el('input',{type:'url',value:syncCfg.url,placeholder:'https://your-project-default-rtdb.firebaseio.com'}); uf.appendChild(ui); m.appendChild(uf);
+  const kf=el('div',{className:'field'}); kf.appendChild(el('label',{},'Your Sync Key (keep this private)'));
+  const ki=el('input',{type:'text',value:syncCfg.key,placeholder:'e.g. mylab-tracker'}); kf.appendChild(ki); m.appendChild(kf);
+
+  const testArea=el('div',{id:'test-area'});
+  m.appendChild(testArea);
+
+  if(syncCfg.url&&syncCfg.key){
+    const disBtn=el('button',{className:'btn-outline',style:{border:'1.5px solid #ddd',color:'#c0392b',background:'transparent',padding:'6px 12px',borderRadius:'8px',cursor:'pointer',fontSize:'12px',fontWeight:'600',fontFamily:'inherit',marginTop:'10px',display:'block'}},'Disable Sync & Clear Config');
+    disBtn.addEventListener('click',()=>{
+      if(!confirm('Disable sync? Your local data will be kept.')) return;
+      syncCfg={url:'',key:''}; saveSyncCfg(); clearInterval(pollTimer);
+      syncStatus='unconfigured'; setState({modal:null});
+    });
+    m.appendChild(disBtn);
+  }
+
+  const ft=el('div',{className:'mfoot'});
+  const testBtn=el('button',{className:'btn-outline'},'Test Connection');
+  testBtn.addEventListener('click',async()=>{
+    const url=ui.value.trim(),key=ki.value.trim();
+    if(!url||!key){showTestResult(testArea,false,'Please enter both the URL and Sync Key first.');return;}
+    testBtn.textContent='Testing…'; testBtn.disabled=true;
+    try{
+      const cleanUrl=url.replace(/\/$/,'');
+      const r=await fetch(`${cleanUrl}/tracker/${encodeURIComponent(key)}/ping.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:'"ok"'});
+      showTestResult(testArea,r.ok,r.ok?'✓ Connection successful! Click Save to start syncing.':'✗ Error '+r.status+' — Check the URL and make sure the database is in test mode.');
+    }catch{ showTestResult(testArea,false,'✗ Could not connect. Check the URL format (must start with https://).'); }
+    testBtn.textContent='Test Connection'; testBtn.disabled=false;
+  });
+  const r=el('div',{className:'mfoot-r'});
+  const cb=el('button',{className:'btn btn-gray'},'Cancel');cb.addEventListener('click',()=>setState({modal:null}));
+  const sb=el('button',{className:'btn btn-blue'},'Save & Sync Now');
+  sb.addEventListener('click',async()=>{
+    const url=ui.value.trim(),key=ki.value.trim();
+    if(!url||!key){alert('Please enter both the Database URL and Sync Key.');return;}
+    syncCfg={url,key}; saveSyncCfg(); setState({modal:null});
+    syncStatus='connecting'; render();
+    await pullSync(true);
+    startPolling();
+  });
+  r.appendChild(cb); r.appendChild(sb); ft.appendChild(testBtn); ft.appendChild(r); m.appendChild(ft);
+  ov.appendChild(m);
+  setTimeout(()=>{ if(!syncCfg.url) ui.focus(); },50);
+  return ov;
+}
+
+function showTestResult(area,ok,msg){
+  area.innerHTML='';
+  area.appendChild(el('div',{className:'test-result '+(ok?'test-ok':'test-fail')},msg));
+}
+
+// ── Main render ──
+function render() {
+  const app=document.getElementById('app'); app.innerHTML='';
+  const {mon,sun}=weekRange();
+  const wkCt=S.tasks.filter(t=>{const d=new Date(t.dueDate+"T00:00:00");return d>=mon&&d<=sun&&!t.completed;}).length;
+  const incomp=S.tasks.filter(t=>!t.completed).length;
+  const ovCt=S.tasks.filter(t=>daysUntil(t.dueDate)<0&&!t.completed).length;
+
+  // Header
+  const hdr=el('div',{className:'header'});
+  const hl=el('div');
+  hl.appendChild(el('h1',{},'Project Tracker'));
+  const sub=el('div',{className:'header-sub'},`Week of ${mon.toLocaleDateString("en-US",{month:"short",day:"numeric"})}–${sun.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}`);
+  if(ovCt>0) sub.appendChild(el('span',{style:{color:'#e07b54',fontWeight:'700',marginLeft:'10px'}},`⚠ ${ovCt} overdue`));
+  hl.appendChild(sub); hdr.appendChild(hl);
+  const ha=el('div',{className:'header-actions'});
+  const badge=el('button',{id:'sync-badge',className:`sync-badge s-${syncStatus}`},badgeHTML(syncStatus));
+  badge.addEventListener('click',()=>setState({modal:'syncSetup'}));
+  ha.appendChild(badge);
+  const atb=el('button',{className:'btn btn-blue'},'+ Task'); atb.addEventListener('click',()=>setState({modal:'addTask',quickTaskProj:null}));
+  const apb=el('button',{className:'btn btn-green'},'+ Project'); apb.addEventListener('click',()=>setState({modal:'addProject'}));
+  ha.appendChild(atb); ha.appendChild(apb); hdr.appendChild(ha); app.appendChild(hdr);
+
+  // Tabs
+  const tabDefs=[
+    {id:'dashboard',label:'🗂 Projects'},
+    {id:'this-week',label:`📅 This Week${wkCt>0?' ('+wkCt+')':''}`},
+    {id:'all-tasks',label:`✅ All Tasks${incomp>0?' ('+incomp+')':''}`},
+  ];
+  const tabBar=el('div',{className:'tabs'});
+  tabDefs.forEach(t=>{
+    const tb=el('button',{className:`tab${S.tab===t.id?' active':''}`},t.label);
+    tb.addEventListener('click',()=>setState({tab:t.id}));
+    tabBar.appendChild(tb);
+  });
+  app.appendChild(tabBar);
+
+  // Content
+  const con=el('div');
+  if(S.tab==='dashboard') tabDashboard(con,{mon,sun});
+  else if(S.tab==='this-week') tabThisWeek(con,{mon,sun});
+  else if(S.tab==='all-tasks') tabAllTasks(con);
+  app.appendChild(con);
+
+  // Modals
+  if(S.modal==='addProject'||S.modal==='editProject') app.appendChild(modalProject());
+  if(S.modal==='addTask') app.appendChild(modalTask());
+  if(S.modal==='syncSetup') app.appendChild(modalSync());
+}
+
+// ── Init ──
+async function init() {
+  loadLocal();
+  loadSyncCfg();
+  if(syncCfg.url&&syncCfg.key){
+    syncStatus='connecting';
+    render();
+    await pullSync(true);
+    startPolling();
+  } else {
+    syncStatus='unconfigured';
+    render();
+  }
+}
+init();
+</script>
+</body>
+</html>
